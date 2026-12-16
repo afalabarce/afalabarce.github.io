@@ -1,0 +1,1139 @@
+<!DOCTYPE html>
+<html lang="es" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Córtex — afalabarce</title>
+  <meta name="description" content="Córtex: mapa neuronal interactivo del conocimiento, proyectos y publicaciones de Antonio Fernández Alabarce (@afalabarce)." />
+  <meta property="og:title" content="Córtex — afalabarce" />
+  <meta property="og:description" content="Mapa neuronal 3D interactivo: Android, KMP, Compose, arquitectura, IA & MCP, publicaciones y trayectoria." />
+  <meta property="og:image" content="https://afalabarce.github.io/cortex/preview.png" />
+  <meta property="og:url" content="https://afalabarce.github.io/cortex/" />
+  <meta name="twitter:card" content="summary_large_image" />
+  <script src="https://cdn.tailwindcss.com"></script>
+  <style>
+    * { box-sizing: border-box; }
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: #060913;
+      color: #e6edf7;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, sans-serif;
+      user-select: none;
+    }
+    .glass {
+      background: rgba(13, 18, 32, 0.72);
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+      border: 1px solid rgba(148, 163, 184, 0.16);
+    }
+    .glass-strong {
+      background: rgba(10, 14, 26, 0.88);
+      backdrop-filter: blur(18px);
+      -webkit-backdrop-filter: blur(18px);
+      border: 1px solid rgba(148, 163, 184, 0.22);
+    }
+    .no-scrollbar::-webkit-scrollbar { display: none; }
+    .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+    canvas { display: block; touch-action: none; }
+  </style>
+</head>
+<body class="relative w-full h-full overflow-hidden">
+
+  <!-- Main Canvas -->
+  <canvas id="cortexCanvas" class="w-full h-full cursor-grab active:cursor-grabbing"></canvas>
+
+  <!-- Top Bar -->
+  <header class="pointer-events-none fixed top-0 left-0 right-0 z-20 flex flex-wrap items-start justify-between gap-3 p-4 sm:p-5">
+    <!-- Top Left: Title & Counts -->
+    <div class="pointer-events-auto flex flex-col gap-0.5">
+      <div class="flex items-center gap-2">
+        <span class="inline-flex h-2.5 w-2.5 rounded-full bg-cyan-400 shadow-[0_0_10px_#22d3ee]"></span>
+        <h1 class="text-base sm:text-lg font-semibold tracking-tight text-slate-100">Córtex · afalabarce</h1>
+      </div>
+      <p id="subtitleStats" class="text-xs text-slate-400 tabular-nums">
+        12 áreas · 54 nodos · 4 fuentes
+      </p>
+    </div>
+
+    <!-- Top Center: View Mode Toggle -->
+    <div class="pointer-events-auto glass rounded-full p-1 flex items-center gap-1 shadow-lg">
+      <button id="btnMap" type="button" class="flex items-center gap-1.5 px-3.5 py-1.5 rounded-full text-xs font-medium text-slate-300 hover:text-white transition">
+        <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="6" cy="6" r="3"/><circle cx="18" cy="6" r="3"/><circle cx="12" cy="18" r="3"/><path d="M8.5 7.5 10.8 15.2M15.5 7.5 13.2 15.2M9 6h6"/></svg>
+        Mapa
+      </button>
+      <button id="btn3D" type="button" class="flex items-center gap-1.5 px-3.5 py-1.5 rounded-full text-xs font-medium bg-slate-100/95 text-slate-900 shadow transition">
+        <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2 2 7l10 5 10-5-10-5Z"/><path d="m2 17 10 5 10-5"/><path d="m2 12 10 5 10-5"/></svg>
+        Red 3D
+      </button>
+    </div>
+
+    <!-- Top Right: Actions & Search -->
+    <div class="pointer-events-auto flex items-center gap-2">
+      <button id="btnCenter" type="button" title="Centrar vista (R)" class="glass hover:bg-slate-800/80 text-slate-200 px-3 py-1.5 rounded-full text-xs font-medium flex items-center gap-1.5 transition">
+        <svg class="w-3.5 h-3.5 text-cyan-300" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M12 2v4m0 12v4M2 12h4m12 0h4"/></svg>
+        <span class="hidden sm:inline">Centrar</span>
+      </button>
+      <button id="btnLabels" type="button" title="Etiquetas: automáticas (L)" aria-label="Cambiar visibilidad de etiquetas" class="glass hover:bg-slate-800/80 text-slate-200 px-3 py-1.5 rounded-full text-xs font-medium flex items-center gap-1.5 transition">
+        <svg id="labelsIcon" class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 7V4h16v3"/><path d="M9 20h6"/><path d="M12 4v16"/></svg>
+        <span id="labelsText" class="hidden sm:inline">Auto</span>
+      </button>
+      <button id="btnStats" type="button" title="Resumen del Córtex" class="glass hover:bg-slate-800/80 text-slate-200 p-2 rounded-full text-xs transition">
+        <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 3v18h18"/><path d="M18 17V9"/><path d="M13 17V5"/><path d="M8 17v-3"/></svg>
+      </button>
+      <button id="btnReset" type="button" title="Restablecer filtros" class="glass hover:bg-slate-800/80 text-slate-200 p-2 rounded-full text-xs transition">
+        <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/></svg>
+      </button>
+      <div class="glass rounded-full flex items-center px-3 py-1.5 gap-2 focus-within:border-cyan-400/60 transition">
+        <svg class="w-3.5 h-3.5 text-slate-400 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
+        <input id="searchInput" type="text" placeholder="Buscar" class="bg-transparent border-none outline-none text-xs text-slate-100 placeholder-slate-400 w-24 sm:w-32" />
+        <kbd class="hidden sm:inline-block text-xs text-slate-400 border border-slate-600/60 rounded px-1 leading-tight">/</kbd>
+      </div>
+    </div>
+  </header>
+
+  <!-- Node Detail Drawer -->
+  <aside id="detailPanel" class="hidden fixed top-20 right-4 sm:right-5 z-30 w-[calc(100vw-2rem)] sm:w-80 max-h-[65vh] overflow-y-auto glass-strong rounded-2xl p-4 shadow-2xl transition-all">
+    <div class="flex items-start justify-between gap-2 mb-2">
+      <div class="flex items-center gap-2 min-w-0">
+        <span id="detailDot" class="w-2.5 h-2.5 rounded-full shrink-0"></span>
+        <span id="detailArea" class="text-xs font-medium uppercase tracking-wider text-slate-400 truncate"></span>
+      </div>
+      <button id="closeDetail" type="button" class="text-slate-400 hover:text-white p-1 rounded-lg">
+        <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 6 6 18M6 6l12 12"/></svg>
+      </button>
+    </div>
+    <h2 id="detailTitle" class="text-base font-semibold text-white mb-1.5"></h2>
+    <div id="detailBadges" class="flex flex-wrap gap-1.5 mb-3"></div>
+    <p id="detailDesc" class="text-xs leading-relaxed text-slate-300 mb-3"></p>
+    <div id="detailLinkWrap" class="hidden mb-3">
+      <a id="detailLink" href="#" target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-1.5 text-xs font-medium text-cyan-300 hover:text-cyan-200 underline underline-offset-2">
+        Abrir recurso externo
+        <svg class="w-3 h-3" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/><path d="M15 3h6v6"/><path d="M10 14 21 3"/></svg>
+      </a>
+    </div>
+    <div id="detailConnectionsWrap" class="border-t border-slate-700/60 pt-3">
+      <div class="text-xs font-medium text-slate-400 mb-2">Conexiones sinápticas</div>
+      <div id="detailConnections" class="flex flex-wrap gap-1.5"></div>
+    </div>
+  </aside>
+
+  <!-- Stats Modal -->
+  <div id="statsPanel" class="hidden fixed top-20 right-4 sm:right-5 z-30 w-[calc(100vw-2rem)] sm:w-80 glass-strong rounded-2xl p-4 shadow-2xl">
+    <div class="flex items-center justify-between mb-3">
+      <h2 class="text-sm font-semibold text-white">Índice del Córtex</h2>
+      <button id="closeStats" type="button" class="text-slate-400 hover:text-white p-1">
+        <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 6 6 18M6 6l12 12"/></svg>
+      </button>
+    </div>
+    <div id="statsBody" class="space-y-2.5 text-xs text-slate-300"></div>
+  </div>
+
+  <!-- Bottom Controls -->
+  <footer class="pointer-events-none fixed bottom-0 left-0 right-0 z-20 flex flex-col items-center gap-2.5 pb-4 px-3">
+    <!-- Hint Pill -->
+    <div id="hintPill" class="glass rounded-full px-3.5 py-1 text-xs text-slate-300 flex items-center gap-2 shadow">
+      <span class="w-1.5 h-1.5 rounded-full bg-emerald-400"></span>
+      <span>Arrastra para girar · pellizca o usa la rueda · R centrar · L etiquetas</span>
+    </div>
+
+    <!-- Area Filter Bar -->
+    <div id="filterBar" class="pointer-events-auto glass rounded-full p-1.5 max-w-full overflow-x-auto no-scrollbar flex items-center gap-1 shadow-xl">
+      <!-- Populated by JS -->
+    </div>
+  </footer>
+
+  <script>
+    // =========================================================================
+    // 1. KNOWLEDGE GRAPH DATA (afalabarce: GitHub, Publications, Workspace, Indexed)
+    // =========================================================================
+    const AREAS = [
+      { id: 'all',          label: 'Tu estilo',     color: '#cbd5e1', glow: 'rgba(203,213,225,0.45)', icon: '✦' },
+      { id: 'proyectos',    label: 'Proyectos',     color: '#94a3b8', glow: 'rgba(148,163,184,0.45)', icon: '📁' },
+      { id: 'android',      label: 'Android',       color: '#38bdf8', glow: 'rgba(56,189,248,0.55)',  icon: '🤖' },
+      { id: 'kotlin',       label: 'Kotlin',        color: '#a78bfa', glow: 'rgba(167,139,250,0.55)', icon: '◈' },
+      { id: 'kmp',          label: 'KMP',           color: '#818cf8', glow: 'rgba(129,140,248,0.55)', icon: '⬡' },
+      { id: 'compose',      label: 'Compose',       color: '#60a5fa', glow: 'rgba(96,165,250,0.55)',  icon: '❖' },
+      { id: 'arquitectura', label: 'Arquitectura',  color: '#c084fc', glow: 'rgba(192,132,252,0.55)', icon: '🏛' },
+      { id: 'escritorio',   label: 'Escritorio',    color: '#2dd4bf', glow: 'rgba(45,212,191,0.50)',  icon: '🖥' },
+      { id: 'servidor',     label: 'Servidor',      color: '#22d3ee', glow: 'rgba(34,211,238,0.55)',  icon: '🗄' },
+      { id: 'firebase',     label: 'Firebase',      color: '#f472b6', glow: 'rgba(244,114,182,0.50)', icon: '🔥' },
+      { id: 'ia',           label: 'IA & MCP',      color: '#a855f7', glow: 'rgba(168,85,247,0.60)',  icon: '✧' },
+      { id: 'publicaciones',label: 'Publicaciones', color: '#e2e8f0', glow: 'rgba(226,232,240,0.50)', icon: '✍' },
+      { id: 'trayectoria',  label: 'Trayectoria',   color: '#fbbf24', glow: 'rgba(251,191,36,0.45)',  icon: '🧭' },
+      { id: 'calidad',      label: 'Calidad',       color: '#67e8f9', glow: 'rgba(103,232,249,0.45)', icon: '✓' }
+    ];
+
+    const areaMap = Object.fromEntries(AREAS.map(a => [a.id, a]));
+
+    // Nodes: hubs (major clusters) + satellites (repos, articles, local projects, indexed skills)
+    const NODES = [
+      // Central Core
+      { id: 'core', label: 'afalabarce', area: 'all', isHub: true, size: 13, source: 'Perfil',
+        desc: 'Antonio Fernández Alabarce — Android Tech Lead & Senior Mobile Engineer en Hiberus (Almería / Ítrabo). Ecosistema central que conecta desarrollo móvil, KMP, arquitectura limpia, servidores, publicaciones y agentes IA.',
+        url: 'https://afalabarce.dev' },
+
+      // Area Hubs
+      { id: 'hub-android', label: 'Android', area: 'android', isHub: true, size: 10.5, source: 'Especialidad',
+        desc: 'Ecosistema nativo Android: Kotlin, Java, Material 3, Room, Retrofit, Dagger-Hilt, publicación en Google Play y liderazgo técnico.' },
+      { id: 'hub-kotlin', label: 'Kotlin', area: 'kotlin', isHub: true, size: 10, source: 'Lenguaje',
+        desc: 'Lenguaje principal para desarrollo móvil, multiplataforma, escritorio, ORM y servidores MCP.' },
+      { id: 'hub-kmp', label: 'KMP', area: 'kmp', isHub: true, size: 10.5, source: 'Multiplataforma',
+        desc: 'Kotlin Multiplatform & Compose Multiplatform compartiendo lógica de negocio e interfaz entre Android, iOS y Desktop.' },
+      { id: 'hub-compose', label: 'Compose', area: 'compose', isHub: true, size: 10, source: 'UI Declarativa',
+        desc: 'Jetpack Compose y Compose for Desktop: librerías en Maven Central, widgets, wrappers de monetización y animaciones.' },
+      { id: 'hub-arch', label: 'Arquitectura', area: 'arquitectura', isHub: true, size: 9.5, source: 'Ingeniería',
+        desc: 'Clean Architecture modularizada (app, domain, data, datasource), MVVM, inyección de dependencias y plantillas.' },
+      { id: 'hub-proyectos', label: 'Proyectos', area: 'proyectos', isHub: true, size: 10.5, source: 'Portfolio',
+        desc: 'Repositorios open-source (afalabarce y tarsys), paquetes Maven Central, apps en Google Play y workspace local.' },
+      { id: 'hub-escritorio', label: 'Escritorio', area: 'escritorio', isHub: true, size: 8.5, source: 'Desktop',
+        desc: 'Herramientas de productividad y utilidades desarrolladas con Compose for Desktop y Gradle.' },
+      { id: 'hub-servidor', label: 'Servidor', area: 'servidor', isHub: true, size: 9, source: 'Backend & Ops',
+        desc: 'Administración de VPS Linux, .NET / C#, bases de datos relacionales (PostgreSQL, MySQL, SQL Server) y despliegues.' },
+      { id: 'hub-firebase', label: 'Firebase', area: 'firebase', isHub: true, size: 8.5, source: 'Conocimiento Indexado',
+        desc: 'Plataforma Firebase indexada: Auth, Firestore, Rules, Hosting, App Hosting, Crashlytics, Remote Config y Data Connect.' },
+      { id: 'hub-ia', label: 'IA & MCP', area: 'ia', isHub: true, size: 9.5, source: 'Agentes & MCP',
+        desc: 'Model Context Protocol (MCP), flujos agénticos, Software-Defined Development (SDD) y orquestación con Antigravity.' },
+      { id: 'hub-pub', label: 'Publicaciones', area: 'publicaciones', isHub: true, size: 9.5, source: 'Divulgación',
+        desc: 'Artículos técnicos en Hiberus Tech Blog, entradas de ingeniería en afalabarce.dev, posts propios en LinkedIn y participación en Kotlin Slack.' },
+      { id: 'hub-trayectoria', label: 'Trayectoria', area: 'trayectoria', isHub: true, size: 9, source: 'LinkedIn',
+        desc: 'Más de 24 años de trayectoria en software: Hiberus (Android/KMP Tech Lead), Agroponiente, La Unión, Hispatec, UGR y certificaciones Microsoft/Google.' },
+      { id: 'hub-calidad', label: 'Calidad', area: 'calidad', isHub: true, size: 8.5, source: 'Conocimiento Indexado',
+        desc: 'Auditoría de seguridad, rendimiento (LCP, memoria), accesibilidad (a11y) y DevTools.' },
+
+      // GitHub Repositories (afalabarce)
+      { id: 'repo-kmp-template', label: 'kmp-template', area: 'kmp', size: 6.2, source: 'GitHub',
+        desc: 'Plantilla pública en GitHub para iniciar proyectos Kotlin y Compose Multiplatform orientados a Android e iOS.',
+        url: 'https://github.com/afalabarce/kmp-template' },
+      { id: 'repo-mvvm-kmp', label: 'MVVM-Multiplatform-Layered-Template', area: 'kmp', size: 5.8, source: 'GitHub',
+        desc: 'Plantilla multiplataforma por capas estructurada bajo el patrón MVVM.',
+        url: 'https://github.com/afalabarce/MVVM-Multiplatform-Layered-Template' },
+      { id: 'repo-mvvm', label: 'MVVMProject', area: 'arquitectura', size: 6.5, source: 'GitHub',
+        desc: 'Arquitectura Clean + MVVM en 5 módulos independientes (app, domain, data, datasource) con Material 3, Room y Retrofit.',
+        url: 'https://github.com/afalabarce/MVVMProject' },
+      { id: 'repo-mvvm-hilt', label: 'MVVMProject-Hilt', area: 'arquitectura', size: 6, source: 'GitHub',
+        desc: 'Variante de MVVMProject con integración completa de Dagger-Hilt para inyección de dependencias.',
+        url: 'https://github.com/afalabarce/MVVMProject-Hilt' },
+      { id: 'repo-compose', label: 'jetpackcompose', area: 'compose', size: 6.5, source: 'GitHub',
+        desc: 'Colección de Composables (calendarios personalizados, dropdowns, swipeable cards) y wrappers de monetización para Android y Desktop.',
+        url: 'https://github.com/afalabarce/jetpackcompose' },
+      { id: 'repo-shapes', label: 'shapes-for-jetpackcompose', area: 'compose', size: 5.2, source: 'GitHub (Colab)',
+        desc: 'Contribución colaborativa en librería de formas geométricas personalizadas para Jetpack Compose.',
+        url: 'https://github.com/xavijimenezmulet/shapes-for-jetpackcompose' },
+      { id: 'repo-project-creator', label: 'ProjectCreator', area: 'escritorio', size: 6.5, source: 'GitHub',
+        desc: 'Utilidad Desktop en KMP y Compose for Desktop para generar proyectos desde plantillas MVVM/Hilt sin boilerplate.',
+        url: 'https://github.com/afalabarce/ProjectCreator' },
+      { id: 'repo-taiga-mcp', label: 'taiga-mcp-server', area: 'ia', size: 7, source: 'GitHub',
+        desc: 'Servidor MCP open-source construido con Kotlin Multiplatform para conectar agentes IA e IDEs con Taiga (SDD).',
+        url: 'https://github.com/afalabarce' },
+      { id: 'repo-gh-pages', label: 'afalabarce.github.io', area: 'proyectos', size: 5.2, source: 'GitHub Pages',
+        desc: 'Página personal y portfolio técnico en GitHub Pages con trayectoria, stack y enlaces.',
+        url: 'https://afalabarce.github.io/' },
+
+      // GitHub Repositories (tarsys)
+      { id: 'repo-tarsys-support', label: 'TarsysAndroidSupport', area: 'android', size: 5.2, source: 'GitHub (tarsys)',
+        desc: 'Librería de clases de utilidad y soporte general para desarrollo Android.',
+        url: 'https://github.com/tarsys' },
+      { id: 'repo-tarsys-orm', label: 'TaRSySAndroidKotlinORM2', area: 'android', size: 5.5, source: 'GitHub (tarsys)',
+        desc: 'Librería ORM (Object-Relational Mapping) escrita en Kotlin para persistencia en Android.',
+        url: 'https://github.com/tarsys' },
+      { id: 'repo-tarsys-orm-ex', label: 'ExampleTarsysORM', area: 'android', size: 4.8, source: 'GitHub (tarsys)',
+        desc: 'Aplicación de ejemplo demostrando la implementación y uso de TaRSySAndroidORM.',
+        url: 'https://github.com/tarsys' },
+      { id: 'repo-tarsys-cal', label: 'CalendarPickerJetPackCompose', area: 'compose', size: 5.5, source: 'GitHub (tarsys)',
+        desc: 'Implementación de selector de fechas y calendario en Jetpack Compose inspirado en Crane.',
+        url: 'https://github.com/tarsys' },
+
+      // Maven Central Artifacts (io.github.afalabarce)
+      { id: 'mvn-compose', label: 'io.github.afalabarce:jetpackcompose', area: 'compose', size: 5.4, source: 'Maven Central',
+        desc: 'Artefacto publicado en Maven Central con la librería base de componentes Jetpack Compose.' },
+      { id: 'mvn-admob', label: 'jetpackcompose-admob', area: 'compose', size: 5, source: 'Maven Central',
+        desc: 'Wrapper de Google AdMob para Jetpack Compose publicado en Maven Central.' },
+      { id: 'mvn-applovin', label: 'jetpackcompose-applovin', area: 'compose', size: 5, source: 'Maven Central',
+        desc: 'Wrapper de AppLovin para Jetpack Compose publicado en Maven Central.' },
+      { id: 'mvn-wortise', label: 'jetpackcompose-wortise', area: 'compose', size: 5, source: 'Maven Central',
+        desc: 'Wrapper de Wortise para Jetpack Compose publicado en Maven Central.' },
+
+      // Google Play & Local Workspace Projects
+      { id: 'app-pomodoro', label: 'My Pomodoro', area: 'proyectos', size: 5.8, source: 'Google Play',
+        desc: 'Aplicación Android de productividad publicada para gestión de tiempo, tareas y descansos con técnica Pomodoro.' },
+      { id: 'app-words-chain', label: 'Words Chain', area: 'proyectos', size: 5.8, source: 'Google Play',
+        desc: 'Juego de puzles de palabras continuo inspirado en Wordle para Android con cadenas de palabras enlazadas.' },
+      { id: 'app-simyo', label: 'Mi Simyo', area: 'proyectos', size: 5, source: 'Google Play',
+        desc: 'Aplicación móvil Android desarrollada y publicada en Google Play.' },
+      { id: 'app-ahorcado', label: 'El Ahorcado', area: 'proyectos', size: 5, source: 'Google Play',
+        desc: 'Juego educativo clásico del ahorcado desarrollado para Android.' },
+      { id: 'ws-demo-kmp', label: 'Demo Compose Multiplatform', area: 'proyectos', size: 5.5, source: 'Workspace Local',
+        desc: 'Proyecto local en IdeaProjects con módulos android, common y desktop bajo Gradle Kotlin DSL.' },
+      { id: 'ws-erpagro', label: 'ErpAgroDeployer', area: 'escritorio', size: 5.5, source: 'Workspace Local',
+        desc: 'Herramienta local de despliegue en Kotlin/Gradle dentro del workspace IdeaProjects.' },
+
+      // Technical Publications & Communities
+      { id: 'pub-blog', label: 'afalabarce.dev', area: 'publicaciones', size: 6.5, source: 'Web / Blog',
+        desc: 'Sitio web personal, portfolio y blog técnico sobre desarrollo multiplataforma, Android, .NET y sistemas.',
+        url: 'https://afalabarce.dev' },
+      { id: 'pub-hiberus', label: 'Librerías en Android', area: 'publicaciones', size: 6.5, source: 'Hiberus Blog',
+        desc: 'Artículo técnico publicado el 10 de julio de 2024 en el blog de Hiberus sobre creación y reutilización de librerías Android.',
+        url: 'https://www.hiberus.com' },
+      { id: 'pub-vps', label: 'Despliegue de VPS Linux', area: 'publicaciones', size: 6, source: 'afalabarce.dev (Jul 2026)',
+        desc: 'Serie de entradas técnicas sobre despliegue y configuración artesanal de servidores VPS Linux con servicios gestionados.',
+        url: 'https://afalabarce.dev' },
+      { id: 'pub-permisos', label: 'Permisos en Jetpack Compose', area: 'publicaciones', size: 6, source: 'afalabarce.dev (Mar 2024)',
+        desc: 'Artículo técnico sobre gestión de permisos de usuario en Android utilizando Jetpack Compose y utilidades propias.',
+        url: 'https://afalabarce.dev' },
+      { id: 'pub-kotlin-slack', label: 'Kotlin Slack & KMP', area: 'publicaciones', size: 5.2, source: 'Comunidad',
+        desc: 'Participación activa y debates técnicos sobre Kotlin Multiplatform y plantillas en la comunidad oficial de Kotlin.' },
+
+      // LinkedIn Original Posts & Technical Commentaries
+      { id: 'li-post-mcp100', label: 'Post: MCP Taiga 100% REST API', area: 'publicaciones', size: 6.2, source: 'LinkedIn (Post propio)',
+        desc: 'Publicación técnica anunciando la cobertura del 100% de la API REST de Taiga.io en su servidor MCP en KMP para que los agentes IA no hagan peticiones de red sin control.',
+        url: 'https://www.linkedin.com/in/afalabarce/recent-activity/all/' },
+      { id: 'li-post-mcp-sdd', label: 'Post: Taiga Kanban MCP + Antigravity', area: 'publicaciones', size: 6.2, source: 'LinkedIn (Post propio)',
+        desc: 'Publicación técnica sobre cómo usar Google Antigravity y su plantilla KMP para gestionar tareas SDD en tableros Scrum/Kanban de Taiga en lugar de Markdown.',
+        url: 'https://www.linkedin.com/in/afalabarce/recent-activity/all/' },
+      { id: 'li-post-changeledger', label: 'Post: changeLedger CLI (SDD/TDD)', area: 'publicaciones', size: 5.6, source: 'LinkedIn (Post propio)',
+        desc: 'Publicación destacando la herramienta CLI changeLedger (de Roberto Ruiz en hiberus) para flujos SDD/TDD y vista Kanban en desarrollo asistido por IA.',
+        url: 'https://www.linkedin.com/in/afalabarce/recent-activity/all/' },
+      { id: 'li-post-hiberus-stack', label: 'Post: hiberus eXperience KMP/CMP', area: 'publicaciones', size: 6, source: 'LinkedIn (Post propio)',
+        desc: 'Publicación detallando el stack móvil de hiberus (Top 10 Mobile Dev): KMP + Compose Multiplatform para Android/iOS/Desktop/Web, SwiftUI, UI/UX y accesibilidad.',
+        url: 'https://www.linkedin.com/in/afalabarce/recent-activity/all/' },
+      { id: 'li-comm-tech', label: 'Debates: Vibe Coding, SDUI & Sea Glass', area: 'publicaciones', size: 5.2, source: 'LinkedIn (Comentarios)',
+        desc: 'Reflexiones técnicas sobre deuda técnica en Vibe Coding, arquitectura KMP+SDUI en Duolingo, librería Sea Glass (CMP M3), Gestiora y 5 años de Compose.' },
+
+      // LinkedIn Historical Projects & Career (Trayectoria)
+      { id: 'proj-maventut', label: 'DeployToMavenCentralTutorial', area: 'proyectos', size: 5.2, source: 'LinkedIn Proyectos',
+        desc: 'Guía y proyecto práctico (desde abr. 2022) para publicar librerías Kotlin/Android en Maven Central.' },
+      { id: 'proj-simyo-wp', label: 'Mi Simyo Windows Phone', area: 'proyectos', size: 4.8, source: 'LinkedIn Proyectos',
+        desc: 'Cliente no oficial con API REST desarrollado para Windows Phone en 2016.' },
+      { id: 'proj-xcode-swift', label: 'Xcode & Swift REST', area: 'proyectos', size: 4.8, source: 'LinkedIn Proyectos',
+        desc: 'Desarrollos autoformativos con Xcode y Swift consumiendo APIs REST (desde 2015).' },
+      { id: 'proj-javabeans', label: 'JavaBeans Swing (Prop. Intelectual)', area: 'escritorio', size: 5.2, source: 'LinkedIn Proyectos',
+        desc: 'Componentes visuales Swing J2SE propios (desde 2002), inscritos en el Registro de la Propiedad Intelectual de la Junta de Andalucía (RTA-289-11).' },
+      { id: 'proj-mosaiko', label: 'MosaiKo (Pick & Place)', area: 'escritorio', size: 5, source: 'LinkedIn Proyectos',
+        desc: 'Aplicación Java (2010) para controlar una máquina Quadra Pick & Place Basic generando mosaicos a partir de JPEG.' },
+
+      { id: 'exp-hiberus', label: 'hiberus (Tech Lead Android/KMP)', area: 'trayectoria', size: 6.5, source: 'LinkedIn Experiencia',
+        desc: 'Android / KotlinMultiplatform Tech Lead y Senior Mobile Engineer en hiberus (jul. 2022 – actualidad, Almería/Granada).' },
+      { id: 'exp-agro', label: 'Agroponiente & La Unión', area: 'trayectoria', size: 5.4, source: 'LinkedIn Experiencia',
+        desc: 'Ingeniero desarrollo senior en Grupo Agroponiente (2021–2022) y Dpto. IT en Alhóndiga La Unión (2016–2021).' },
+      { id: 'exp-hispatec', label: 'Grupo Hispatec & Visual Chart', area: 'trayectoria', size: 5.4, source: 'LinkedIn Experiencia',
+        desc: '8 años en Grupo Hispatec (2008–2015, apps escritorio C# y móvil Android Studio) y Visual Chart Group (2016).' },
+      { id: 'exp-early', label: 'Clave Sistemas & Docencia', area: 'trayectoria', size: 4.8, source: 'LinkedIn Experiencia',
+        desc: 'Clave Sistemas (2003–2007), monitor de informática en Ayto. Peligros (2002–2003) y becario en Hermandad Farmacéutica (2001).' },
+      { id: 'edu-ugr', label: 'Ing. Técnica Informática (UGR)', area: 'trayectoria', size: 5.5, source: 'LinkedIn Educación',
+        desc: 'Ingeniería Técnica en Informática de Gestión por la Universidad de Granada (1997–2005, Notable).' },
+      { id: 'cert-stack', label: 'Certs: Microsoft MCTS & Google', area: 'trayectoria', size: 5.4, source: 'LinkedIn Certificaciones',
+        desc: 'MCTS .NET 3.5 / ASP.NET 3.5 (70-505, 70-562), Apps Móviles UCM (2017) & Google España (2022), HTML/CSS (2019) y Skill REST.' },
+
+      // Career, Languages & Backend
+      { id: 'tech-dotnet', label: 'C# & .NET / .NET Core', area: 'servidor', size: 5.6, source: 'Stack Técnico',
+        desc: 'Amplia experiencia en ecosistema .NET Framework y .NET Core con C# para servicios y aplicaciones.' },
+      { id: 'tech-db', label: 'PostgreSQL / SQL / MySQL', area: 'servidor', size: 5.4, source: 'Stack Técnico',
+        desc: 'Gestión y modelado de bases de datos relacionales (preferencia por PostgreSQL, SQL Server y MySQL).' },
+      { id: 'tech-linux', label: 'Linux VPS & Self-Hosting', area: 'servidor', size: 5.4, source: 'Stack Técnico',
+        desc: 'Administración de servidores Linux, servicios gestionados y automatización de despliegues.' },
+      { id: 'tech-polyglot', label: 'Java / Swift / Python / Dart / JS', area: 'kotlin', size: 5.2, source: 'Stack Técnico',
+        desc: 'Experiencia previa en Java y nociones multiplataforma en Flutter/Dart, Swift, Python y JavaScript.' },
+      { id: 'tech-origins', label: 'Amstrad PC 1512DD (BASIC)', area: 'proyectos', size: 4.8, source: 'Trayectoria',
+        desc: 'Inicios en la programación a los 11 años creando juegos y apps matemáticas en Locomotive BASIC.' },
+
+      // Indexed Knowledge: Android & Kotlin Ecosystem
+      { id: 'know-room-retrofit', label: 'Room & Retrofit', area: 'android', size: 5, source: 'Stack Android',
+        desc: 'Capas de datasource local y remoto desacopladas mediante mappers en Clean Architecture.' },
+      { id: 'know-hilt', label: 'Dagger-Hilt', area: 'arquitectura', size: 5, source: 'Stack Android',
+        desc: 'Inyección de dependencias modularizada en aplicaciones Android multi-módulo.' },
+      { id: 'know-android-cli', label: 'Android CLI & Device Hub', area: 'android', size: 5, source: 'Conocimiento Indexado',
+        desc: 'Skills indexadas para gestión de AVDs, inspección de layout, Compose Preview y depuración adb.' },
+      { id: 'know-m3', label: 'Material 3', area: 'compose', size: 5, source: 'UI System',
+        desc: 'Sistema de diseño por defecto en plantillas MVVMProject y aplicaciones Compose.' },
+
+      // Indexed Knowledge: Firebase
+      { id: 'fb-firestore', label: 'Firestore & Rules', area: 'firebase', size: 5.5, source: 'Conocimiento Indexado',
+        desc: 'Modelado de datos, consultas, índices y auditoría/creación de reglas de seguridad Firestore.' },
+      { id: 'fb-auth', label: 'Firebase Auth', area: 'firebase', size: 5, source: 'Conocimiento Indexado',
+        desc: 'Autenticación de usuarios y control de acceso basado en reglas.' },
+      { id: 'fb-hosting', label: 'Hosting & App Hosting', area: 'firebase', size: 5, source: 'Conocimiento Indexado',
+        desc: 'Despliegue de SPAs estáticas y aplicaciones SSR (Next.js/Angular) con apphosting.yaml.' },
+      { id: 'fb-dataconnect', label: 'Firebase Data Connect', area: 'firebase', size: 5, source: 'Conocimiento Indexado',
+        desc: 'Backends SQL Connect con PostgreSQL, esquemas relacionales y SDKs tipados.' },
+      { id: 'fb-ops', label: 'Crashlytics & Remote Config', area: 'firebase', size: 4.8, source: 'Conocimiento Indexado',
+        desc: 'Telemetría de fallos, feature flags y configuración remota en tiempo real.' },
+      { id: 'fb-ailogic', label: 'Firebase AI Logic', area: 'firebase', size: 5, source: 'Conocimiento Indexado',
+        desc: 'Integración de Gemini API, inferencia multimodal y salida estructurada.' },
+
+      // Indexed Knowledge: IA, MCP & Workflows
+      { id: 'ia-mcp-taiga', label: 'MCP Taiga (Activo)', area: 'ia', size: 6, source: 'MCP Server',
+        desc: 'Integración activa del servidor MCP de Taiga para gestión de épicas, historias de usuario, sprints y tareas.' },
+      { id: 'ia-ag-sdk', label: 'Antigravity SDK & Workflows', area: 'ia', size: 5.5, source: 'Conocimiento Indexado',
+        desc: 'Orquestación de subagentes, run_workflow, MCP Apps y automatizaciones programadas.' },
+      { id: 'ia-sdd', label: 'Software-Defined Dev', area: 'ia', size: 5.2, source: 'Metodología',
+        desc: 'Flujos de desarrollo asistido por agentes e IDEs conectados por Model Context Protocol.' },
+
+      // Indexed Knowledge: Calidad & DevTools
+      { id: 'qual-a11y', label: 'Accesibilidad (a11y)', area: 'calidad', size: 5, source: 'Conocimiento Indexado',
+        desc: 'Auditoría de HTML semántico, ARIA, contraste, foco y navegación por teclado con Chrome DevTools.' },
+      { id: 'qual-perf', label: 'Rendimiento (LCP & Heap)', area: 'calidad', size: 5.2, source: 'Conocimiento Indexado',
+        desc: 'Optimización de Core Web Vitals (LCP), perfiles de memoria y detección de fugas JS/Node.' },
+      { id: 'qual-sec', label: 'Auditoría de Seguridad', area: 'calidad', size: 5, source: 'Conocimiento Indexado',
+        desc: 'Revisión red-team de reglas Firebase, cookies, sesiones y protección de credenciales.' }
+    ];
+
+    // Edges connecting the cortex
+    const EDGES = [
+      // Core to Hubs
+      ['core', 'hub-android'], ['core', 'hub-kotlin'], ['core', 'hub-kmp'],
+      ['core', 'hub-compose'], ['core', 'hub-arch'], ['core', 'hub-proyectos'],
+      ['core', 'hub-escritorio'], ['core', 'hub-servidor'], ['core', 'hub-firebase'],
+      ['core', 'hub-ia'], ['core', 'hub-pub'], ['core', 'hub-trayectoria'], ['core', 'hub-calidad'],
+
+      // Cross-hub synapses
+      ['hub-kotlin', 'hub-android'], ['hub-kotlin', 'hub-kmp'], ['hub-kotlin', 'hub-compose'],
+      ['hub-kmp', 'hub-compose'], ['hub-kmp', 'hub-escritorio'], ['hub-kmp', 'hub-ia'],
+      ['hub-android', 'hub-arch'], ['hub-android', 'hub-compose'], ['hub-android', 'hub-proyectos'],
+      ['hub-proyectos', 'hub-arch'], ['hub-proyectos', 'hub-escritorio'],
+      ['hub-pub', 'hub-android'], ['hub-pub', 'hub-servidor'], ['hub-pub', 'hub-compose'],
+      ['hub-ia', 'hub-calidad'], ['hub-firebase', 'hub-calidad'], ['hub-firebase', 'hub-ia'],
+
+      // GitHub afalabarce
+      ['hub-kmp', 'repo-kmp-template'], ['repo-kmp-template', 'hub-android'], ['repo-kmp-template', 'hub-compose'],
+      ['hub-kmp', 'repo-mvvm-kmp'], ['repo-mvvm-kmp', 'hub-arch'],
+      ['hub-arch', 'repo-mvvm'], ['repo-mvvm', 'hub-android'], ['repo-mvvm', 'know-room-retrofit'], ['repo-mvvm', 'know-m3'],
+      ['hub-arch', 'repo-mvvm-hilt'], ['repo-mvvm-hilt', 'know-hilt'], ['repo-mvvm-hilt', 'repo-mvvm'],
+      ['hub-compose', 'repo-compose'], ['repo-compose', 'hub-android'], ['repo-compose', 'know-m3'],
+      ['hub-compose', 'repo-shapes'],
+      ['hub-escritorio', 'repo-project-creator'], ['repo-project-creator', 'hub-kmp'], ['repo-project-creator', 'repo-mvvm'],
+      ['hub-ia', 'repo-taiga-mcp'], ['repo-taiga-mcp', 'hub-kmp'], ['repo-taiga-mcp', 'ia-mcp-taiga'], ['repo-taiga-mcp', 'ia-sdd'],
+      ['hub-proyectos', 'repo-gh-pages'], ['repo-gh-pages', 'core'],
+
+      // GitHub tarsys
+      ['hub-android', 'repo-tarsys-support'], ['hub-android', 'repo-tarsys-orm'],
+      ['repo-tarsys-orm', 'hub-kotlin'], ['repo-tarsys-orm', 'tech-db'], ['repo-tarsys-orm', 'repo-tarsys-orm-ex'],
+      ['hub-compose', 'repo-tarsys-cal'], ['repo-tarsys-cal', 'hub-android'],
+
+      // Maven Central
+      ['repo-compose', 'mvn-compose'], ['mvn-compose', 'mvn-admob'], ['mvn-compose', 'mvn-applovin'], ['mvn-compose', 'mvn-wortise'],
+      ['pub-hiberus', 'mvn-compose'],
+
+      // Google Play & Local Workspace
+      ['hub-proyectos', 'app-pomodoro'], ['app-pomodoro', 'hub-android'],
+      ['hub-proyectos', 'app-words-chain'], ['app-words-chain', 'hub-android'],
+      ['hub-proyectos', 'app-simyo'], ['app-simyo', 'hub-android'],
+      ['hub-proyectos', 'app-ahorcado'], ['app-ahorcado', 'hub-android'],
+      ['hub-proyectos', 'ws-demo-kmp'], ['ws-demo-kmp', 'hub-kmp'], ['ws-demo-kmp', 'hub-escritorio'],
+      ['hub-escritorio', 'ws-erpagro'], ['ws-erpagro', 'hub-kotlin'], ['ws-erpagro', 'hub-servidor'],
+      ['hub-proyectos', 'tech-origins'],
+
+      // Publications & Community
+      ['hub-pub', 'pub-blog'], ['pub-blog', 'core'],
+      ['hub-pub', 'pub-hiberus'], ['pub-hiberus', 'hub-android'], ['pub-hiberus', 'repo-compose'],
+      ['hub-pub', 'pub-vps'], ['pub-vps', 'tech-linux'], ['pub-vps', 'hub-servidor'],
+      ['hub-pub', 'pub-permisos'], ['pub-permisos', 'hub-compose'], ['pub-permisos', 'hub-android'],
+      ['hub-pub', 'pub-kotlin-slack'], ['pub-kotlin-slack', 'hub-kmp'], ['pub-kotlin-slack', 'hub-kotlin'],
+
+      // LinkedIn Posts & Commentaries
+      ['hub-pub', 'li-post-mcp100'], ['li-post-mcp100', 'repo-taiga-mcp'], ['li-post-mcp100', 'hub-ia'], ['li-post-mcp100', 'hub-kmp'],
+      ['hub-pub', 'li-post-mcp-sdd'], ['li-post-mcp-sdd', 'repo-taiga-mcp'], ['li-post-mcp-sdd', 'ia-sdd'], ['li-post-mcp-sdd', 'repo-kmp-template'],
+      ['hub-pub', 'li-post-changeledger'], ['li-post-changeledger', 'ia-sdd'], ['li-post-changeledger', 'hub-ia'],
+      ['hub-pub', 'li-post-hiberus-stack'], ['li-post-hiberus-stack', 'exp-hiberus'], ['li-post-hiberus-stack', 'hub-kmp'], ['li-post-hiberus-stack', 'qual-a11y'],
+      ['hub-pub', 'li-comm-tech'], ['li-comm-tech', 'hub-compose'], ['li-comm-tech', 'hub-arch'],
+
+      // LinkedIn Historical Projects & Career
+      ['hub-proyectos', 'proj-maventut'], ['proj-maventut', 'mvn-compose'],
+      ['hub-proyectos', 'proj-simyo-wp'], ['proj-simyo-wp', 'tech-dotnet'], ['proj-simyo-wp', 'app-simyo'],
+      ['hub-proyectos', 'proj-xcode-swift'], ['proj-xcode-swift', 'tech-polyglot'],
+      ['hub-escritorio', 'proj-javabeans'], ['proj-javabeans', 'tech-polyglot'],
+      ['hub-escritorio', 'proj-mosaiko'], ['proj-mosaiko', 'tech-polyglot'],
+
+      ['hub-trayectoria', 'exp-hiberus'], ['exp-hiberus', 'hub-android'], ['exp-hiberus', 'hub-kmp'],
+      ['hub-trayectoria', 'exp-agro'], ['exp-agro', 'hub-servidor'],
+      ['hub-trayectoria', 'exp-hispatec'], ['exp-hispatec', 'tech-dotnet'], ['exp-hispatec', 'hub-android'],
+      ['hub-trayectoria', 'exp-early'],
+      ['hub-trayectoria', 'edu-ugr'],
+      ['hub-trayectoria', 'cert-stack'], ['cert-stack', 'tech-dotnet'], ['cert-stack', 'hub-android'],
+
+      // Backend & Polyglot
+      ['hub-servidor', 'tech-dotnet'], ['hub-servidor', 'tech-db'], ['hub-servidor', 'tech-linux'],
+      ['hub-kotlin', 'tech-polyglot'], ['tech-polyglot', 'hub-kmp'],
+
+      // Indexed Android
+      ['hub-android', 'know-room-retrofit'], ['hub-android', 'know-android-cli'],
+      ['hub-arch', 'know-hilt'], ['hub-compose', 'know-m3'],
+
+      // Indexed Firebase
+      ['hub-firebase', 'fb-firestore'], ['hub-firebase', 'fb-auth'], ['hub-firebase', 'fb-hosting'],
+      ['hub-firebase', 'fb-dataconnect'], ['fb-dataconnect', 'tech-db'],
+      ['hub-firebase', 'fb-ops'], ['hub-firebase', 'fb-ailogic'], ['fb-ailogic', 'hub-ia'],
+      ['fb-firestore', 'qual-sec'],
+
+      // Indexed IA & Calidad
+      ['hub-ia', 'ia-mcp-taiga'], ['hub-ia', 'ia-ag-sdk'], ['hub-ia', 'ia-sdd'],
+      ['hub-calidad', 'qual-a11y'], ['hub-calidad', 'qual-perf'], ['hub-calidad', 'qual-sec']
+    ];
+
+    // =========================================================================
+    // 2. 3D & 2D LAYOUT GENERATION
+    // =========================================================================
+    const nodeMap = new Map();
+    NODES.forEach(n => {
+      nodeMap.set(n.id, { ...n, x: 0, y: 0, z: 0, x2d: 0, y2d: 0, neighbors: [] });
+    });
+    EDGES.forEach(([a, b]) => {
+      const na = nodeMap.get(a), nb = nodeMap.get(b);
+      if (na && nb) {
+        na.neighbors.push(b);
+        nb.neighbors.push(a);
+      }
+    });
+
+    // Deterministic pseudo-random for reproducible organic cortex
+    function seededRandom(seed) {
+      let s = seed % 2147483647;
+      if (s <= 0) s += 2147483646;
+      return () => (s = (s * 16807) % 2147483647) / 2147483647;
+    }
+    const rand = seededRandom(4219);
+
+    // Position hubs on a golden-angle 3D sphere, satellites branching outward like dendrites
+    const hubs = Array.from(nodeMap.values()).filter(n => n.isHub && n.id !== 'core');
+    hubs.forEach((hub, i) => {
+      const phi = Math.acos(1 - 2 * (i + 0.5) / hubs.length);
+      const theta = Math.PI * (1 + Math.sqrt(5)) * (i + 0.5);
+      const r = 135 + rand() * 35;
+      hub.x = r * Math.sin(phi) * Math.cos(theta);
+      hub.y = r * Math.cos(phi);
+      hub.z = r * Math.sin(phi) * Math.sin(theta);
+
+      // 2D Map radial position
+      const angle2d = (i / hubs.length) * Math.PI * 2 - Math.PI / 2;
+      hub.x2d = Math.cos(angle2d) * 190;
+      hub.y2d = Math.sin(angle2d) * 155;
+    });
+
+    const satellites = Array.from(nodeMap.values()).filter(n => !n.isHub);
+    const satPerArea = {};
+    satellites.forEach(sat => {
+      const parentHub = nodeMap.get('hub-' + sat.area) || hubs.find(h => h.area === sat.area) || nodeMap.get('core');
+      satPerArea[sat.area] = (satPerArea[sat.area] || 0) + 1;
+      const idx = satPerArea[sat.area];
+
+      // Outward vector from origin through parentHub
+      const len = Math.hypot(parentHub.x, parentHub.y, parentHub.z) || 1;
+      const ux = parentHub.x / len, uy = parentHub.y / len, uz = parentHub.z / len;
+
+      // Perturb outward for dendritic spread
+      const spread = 85 + rand() * 75;
+      const jx = (rand() - 0.5) * 140;
+      const jy = (rand() - 0.5) * 140;
+      const jz = (rand() - 0.5) * 140;
+
+      sat.x = parentHub.x + ux * spread + jx;
+      sat.y = parentHub.y + uy * spread + jy;
+      sat.z = parentHub.z + uz * spread + jz;
+
+      // 2D Map position around parentHub
+      const baseAngle = Math.atan2(parentHub.y2d, parentHub.x2d);
+      const fanAngle = baseAngle + (idx - 2.2) * 0.34;
+      const dist2d = 85 + (idx % 2) * 32;
+      sat.x2d = parentHub.x2d + Math.cos(fanAngle) * dist2d;
+      sat.y2d = parentHub.y2d + Math.sin(fanAngle) * dist2d;
+    });
+
+    // Background ambient particles
+    const STARS = Array.from({ length: 140 }, () => ({
+      x: (rand() - 0.5) * 900,
+      y: (rand() - 0.5) * 700,
+      z: (rand() - 0.5) * 700,
+      r: 0.6 + rand() * 1.4,
+      alpha: 0.15 + rand() * 0.45
+    }));
+
+    // Synaptic pulses traveling along edges
+    const PULSES = EDGES.filter((_, i) => i % 2 === 0).map((edge, i) => ({
+      edge,
+      t: rand(),
+      speed: 0.002 + rand() * 0.0035,
+      dir: i % 2 === 0 ? 1 : -1
+    }));
+
+    // =========================================================================
+    // 3. STATE & INTERACTION
+    // =========================================================================
+    const canvas = document.getElementById('cortexCanvas');
+    const ctx = canvas.getContext('2d');
+
+    let viewMode = '3d'; // '3d' | '2d'
+    let activeArea = 'all';
+    let searchQuery = '';
+    let selectedId = null;
+    let hoveredId = null;
+    const CAPTURE = new URLSearchParams(location.search).has('capture');
+
+    // Label visibility: 'auto' (hubs + context) | 'all' | 'none'
+    const LABEL_MODES = ['auto', 'all', 'none'];
+    let labelMode = 'auto';
+    try {
+      const saved = localStorage.getItem('cortex.labelMode');
+      if (LABEL_MODES.includes(saved)) labelMode = saved;
+    } catch (_) {}
+
+    // Camera state
+    let rotX = 0.18;
+    let rotY = -0.35;
+    let velX = 0;
+    let velY = 0;
+    let zoom = 1.05;
+    let panX = 0;
+    let panY = 0;
+    let isDragging = false;
+    let dragMoved = false;
+    let lastMouseX = 0;
+    let lastMouseY = 0;
+    let projectedNodes = [];
+
+    function resize() {
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      canvas.width = window.innerWidth * dpr;
+      canvas.height = window.innerHeight * dpr;
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    }
+    window.addEventListener('resize', resize);
+    resize();
+
+    function centerCamera() {
+      rotX = 0.18;
+      rotY = -0.35;
+      velX = 0;
+      velY = 0;
+      zoom = window.innerWidth < 640 ? 0.72 : 1.05;
+      panX = 0;
+      panY = 0;
+    }
+
+    // =========================================================================
+    // 4. UI CONTROLS & FILTERS
+    // =========================================================================
+    const filterBar = document.getElementById('filterBar');
+    AREAS.forEach(area => {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.dataset.area = area.id;
+      btn.className = 'filter-pill flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-medium whitespace-nowrap transition';
+      btn.innerHTML = `<span class="opacity-80">${area.icon}</span><span>${area.label}</span>`;
+      btn.addEventListener('click', () => {
+        activeArea = area.id;
+        updateFilterPills();
+        updateStatsSubtitle();
+      });
+      filterBar.appendChild(btn);
+    });
+
+    function updateFilterPills() {
+      document.querySelectorAll('.filter-pill').forEach(el => {
+        const isActive = el.dataset.area === activeArea;
+        if (isActive) {
+          el.className = 'filter-pill flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-medium whitespace-nowrap bg-slate-100/95 text-slate-900 shadow transition';
+        } else {
+          el.className = 'filter-pill flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-medium whitespace-nowrap text-slate-300 hover:text-white hover:bg-white/10 transition';
+        }
+      });
+    }
+    updateFilterPills();
+
+    function nodeMatches(n) {
+      const areaMatch = activeArea === 'all' || n.area === activeArea || n.id === 'core';
+      const q = searchQuery.trim().toLowerCase();
+      const searchMatch = !q || n.label.toLowerCase().includes(q) || n.desc.toLowerCase().includes(q) || n.source.toLowerCase().includes(q);
+      return areaMatch && searchMatch;
+    }
+
+    function updateStatsSubtitle() {
+      const visible = Array.from(nodeMap.values()).filter(n => nodeMatches(n));
+      document.getElementById('subtitleStats').textContent =
+        `${AREAS.length - 1} áreas · ${visible.length} nodos visibles · 7 fuentes`;
+    }
+    updateStatsSubtitle();
+
+    // View mode buttons
+    const btnMap = document.getElementById('btnMap');
+    const btn3D = document.getElementById('btn3D');
+    function setViewMode(mode) {
+      viewMode = mode;
+      if (mode === '3d') {
+        btn3D.className = 'flex items-center gap-1.5 px-3.5 py-1.5 rounded-full text-xs font-medium bg-slate-100/95 text-slate-900 shadow transition';
+        btnMap.className = 'flex items-center gap-1.5 px-3.5 py-1.5 rounded-full text-xs font-medium text-slate-300 hover:text-white transition';
+        document.getElementById('hintPill').innerHTML = '<span class="w-1.5 h-1.5 rounded-full bg-emerald-400"></span><span>Arrastra para girar · pellizca o usa la rueda · R centrar · L etiquetas</span>';
+      } else {
+        btnMap.className = 'flex items-center gap-1.5 px-3.5 py-1.5 rounded-full text-xs font-medium bg-slate-100/95 text-slate-900 shadow transition';
+        btn3D.className = 'flex items-center gap-1.5 px-3.5 py-1.5 rounded-full text-xs font-medium text-slate-300 hover:text-white transition';
+        document.getElementById('hintPill').innerHTML = '<span class="w-1.5 h-1.5 rounded-full bg-cyan-400"></span><span>Arrastra para mover · rueda para zoom · clic en nodo · L etiquetas</span>';
+      }
+      centerCamera();
+    }
+    btnMap.addEventListener('click', () => setViewMode('2d'));
+    btn3D.addEventListener('click', () => setViewMode('3d'));
+    document.getElementById('btnCenter').addEventListener('click', centerCamera);
+    document.getElementById('btnReset').addEventListener('click', () => {
+      activeArea = 'all';
+      searchQuery = '';
+      selectedId = null;
+      document.getElementById('searchInput').value = '';
+      document.getElementById('detailPanel').classList.add('hidden');
+      updateFilterPills();
+      updateStatsSubtitle();
+      centerCamera();
+    });
+
+    // Search
+    const searchInput = document.getElementById('searchInput');
+    searchInput.addEventListener('input', e => {
+      searchQuery = e.target.value;
+      updateStatsSubtitle();
+    });
+    window.addEventListener('keydown', e => {
+      if (e.key === '/' && document.activeElement !== searchInput) {
+        e.preventDefault();
+        searchInput.focus();
+      } else if ((e.key === 'l' || e.key === 'L') && document.activeElement !== searchInput) {
+        cycleLabelMode();
+      } else if ((e.key === 'r' || e.key === 'R') && document.activeElement !== searchInput) {
+        centerCamera();
+      } else if (e.key === 'Escape') {
+        document.getElementById('detailPanel').classList.add('hidden');
+        document.getElementById('statsPanel').classList.add('hidden');
+        selectedId = null;
+      }
+    });
+
+    // Stats panel
+    const statsPanel = document.getElementById('statsPanel');
+    // Labels toggle
+    const btnLabels = document.getElementById('btnLabels');
+    const LABEL_UI = {
+      auto: { text: 'Auto',    title: 'Etiquetas: automáticas (L)',
+              icon: '<path d="M4 7V4h16v3"/><path d="M9 20h6"/><path d="M12 4v16"/>' },
+      all:  { text: 'Todas',   title: 'Etiquetas: todas visibles (L)',
+              icon: '<path d="M4 7V4h16v3"/><path d="M9 20h6"/><path d="M12 4v16"/><circle cx="19" cy="18" r="2.5" fill="currentColor"/>' },
+      none: { text: 'Ocultas', title: 'Etiquetas: ocultas (L)',
+              icon: '<path d="M4 7V4h16v3"/><path d="M9 20h6"/><path d="M12 4v16"/><path d="M3 3l18 18"/>' }
+    };
+    function applyLabelUI() {
+      const ui = LABEL_UI[labelMode];
+      document.getElementById('labelsText').textContent = ui.text;
+      document.getElementById('labelsIcon').innerHTML = ui.icon;
+      btnLabels.title = ui.title;
+      btnLabels.classList.toggle('text-cyan-300', labelMode === 'all');
+      btnLabels.classList.toggle('text-slate-400', labelMode === 'none');
+      btnLabels.classList.toggle('text-slate-200', labelMode === 'auto');
+    }
+    function cycleLabelMode() {
+      labelMode = LABEL_MODES[(LABEL_MODES.indexOf(labelMode) + 1) % LABEL_MODES.length];
+      try { localStorage.setItem('cortex.labelMode', labelMode); } catch (_) {}
+      applyLabelUI();
+    }
+    btnLabels.addEventListener('click', cycleLabelMode);
+    applyLabelUI();
+
+    document.getElementById('btnStats').addEventListener('click', () => {
+      document.getElementById('detailPanel').classList.add('hidden');
+      statsPanel.classList.toggle('hidden');
+      if (!statsPanel.classList.contains('hidden')) renderStats();
+    });
+    document.getElementById('closeStats').addEventListener('click', () => statsPanel.classList.add('hidden'));
+
+    function renderStats() {
+      const bySource = {};
+      NODES.forEach(n => { bySource[n.source] = (bySource[n.source] || 0) + 1; });
+      const rows = Object.entries(bySource).sort((a, b) => b[1] - a[1]);
+      document.getElementById('statsBody').innerHTML = `
+        <div class="grid grid-cols-2 gap-2 pb-2 border-b border-slate-700/60">
+          <div class="bg-white/5 rounded-xl p-2.5">
+            <div class="text-slate-400">Nodos totales</div>
+            <div class="text-lg font-semibold text-white tabular-nums">${NODES.length}</div>
+          </div>
+          <div class="bg-white/5 rounded-xl p-2.5">
+            <div class="text-slate-400">Conexiones</div>
+            <div class="text-lg font-semibold text-cyan-300 tabular-nums">${EDGES.length}</div>
+          </div>
+        </div>
+        <div class="font-medium text-slate-300 pt-1">Fuentes indexadas</div>
+        <div class="space-y-1.5">
+          ${rows.map(([src, count]) => `
+            <div class="flex items-center justify-between">
+              <span class="text-slate-300">${src}</span>
+              <span class="font-mono text-slate-400 tabular-nums">${count}</span>
+            </div>
+          `).join('')}
+        </div>
+      `;
+    }
+
+    // Detail panel
+    function showDetail(nodeId) {
+      const n = nodeMap.get(nodeId);
+      if (!n) return;
+      selectedId = nodeId;
+      statsPanel.classList.add('hidden');
+      const area = areaMap[n.area] || areaMap.all;
+
+      document.getElementById('detailDot').style.backgroundColor = area.color;
+      document.getElementById('detailDot').style.boxShadow = `0 0 10px ${area.color}`;
+      document.getElementById('detailArea').textContent = area.label;
+      document.getElementById('detailTitle').textContent = n.label;
+      document.getElementById('detailDesc').textContent = n.desc;
+
+      document.getElementById('detailBadges').innerHTML = `
+        <span class="px-2 py-0.5 rounded-full text-xs bg-white/10 text-slate-200 border border-white/10">${n.source}</span>
+        ${n.isHub ? '<span class="px-2 py-0.5 rounded-full text-xs bg-cyan-500/20 text-cyan-200 border border-cyan-400/30">Nodo Hub</span>' : ''}
+      `;
+
+      const linkWrap = document.getElementById('detailLinkWrap');
+      const linkEl = document.getElementById('detailLink');
+      if (n.url) {
+        linkEl.href = n.url;
+        linkWrap.classList.remove('hidden');
+      } else {
+        linkWrap.classList.add('hidden');
+      }
+
+      const connWrap = document.getElementById('detailConnections');
+      connWrap.innerHTML = '';
+      n.neighbors.forEach(nid => {
+        const nb = nodeMap.get(nid);
+        if (!nb) return;
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'px-2 py-1 rounded-lg text-xs bg-white/5 hover:bg-white/15 text-slate-300 hover:text-white border border-white/10 transition';
+        btn.textContent = nb.label;
+        btn.addEventListener('click', () => showDetail(nid));
+        connWrap.appendChild(btn);
+      });
+
+      document.getElementById('detailPanel').classList.remove('hidden');
+    }
+    document.getElementById('closeDetail').addEventListener('click', () => {
+      document.getElementById('detailPanel').classList.add('hidden');
+      selectedId = null;
+    });
+
+    // =========================================================================
+    // 5. POINTER / MOUSE / WHEEL EVENTS
+    // =========================================================================
+    canvas.addEventListener('pointerdown', e => {
+      isDragging = true;
+      dragMoved = false;
+      lastMouseX = e.clientX;
+      lastMouseY = e.clientY;
+    });
+
+    window.addEventListener('pointermove', e => {
+      const dx = e.clientX - lastMouseX;
+      const dy = e.clientY - lastMouseY;
+      if (isDragging) {
+        if (Math.abs(dx) > 2 || Math.abs(dy) > 2) dragMoved = true;
+        if (viewMode === '3d') {
+          velY = dx * 0.0055;
+          velX = dy * 0.0055;
+          rotY += velY;
+          rotX = Math.max(-1.35, Math.min(1.35, rotX + velX));
+        } else {
+          panX += dx;
+          panY += dy;
+        }
+        lastMouseX = e.clientX;
+        lastMouseY = e.clientY;
+      } else {
+        // Hover detection
+        let found = null;
+        let minDist = 22;
+        for (let i = projectedNodes.length - 1; i >= 0; i--) {
+          const p = projectedNodes[i];
+          const d = Math.hypot(e.clientX - p.sx, e.clientY - p.sy);
+          if (d < Math.max(14, p.sr * 2.1) && d < minDist) {
+            minDist = d;
+            found = p.node.id;
+          }
+        }
+        hoveredId = found;
+        canvas.style.cursor = found ? 'pointer' : 'grab';
+      }
+    });
+
+    window.addEventListener('pointerup', e => {
+      if (isDragging && !dragMoved) {
+        let clicked = null;
+        let minDist = 24;
+        for (let i = projectedNodes.length - 1; i >= 0; i--) {
+          const p = projectedNodes[i];
+          const d = Math.hypot(e.clientX - p.sx, e.clientY - p.sy);
+          if (d < Math.max(16, p.sr * 2.2) && d < minDist) {
+            minDist = d;
+            clicked = p.node.id;
+          }
+        }
+        if (clicked) showDetail(clicked);
+      }
+      isDragging = false;
+    });
+
+    canvas.addEventListener('wheel', e => {
+      e.preventDefault();
+      const factor = e.deltaY > 0 ? 0.92 : 1.08;
+      zoom = Math.max(0.45, Math.min(2.6, zoom * factor));
+    }, { passive: false });
+
+    // =========================================================================
+    // 6. 3D PROJECTION & RENDERING LOOP
+    // =========================================================================
+    function project3D(x, y, z, w, h) {
+      const cosY = Math.cos(rotY), sinY = Math.sin(rotY);
+      const cosX = Math.cos(rotX), sinX = Math.sin(rotX);
+
+      // Rotate Y
+      const x1 = x * cosY - z * sinY;
+      const z1 = z * cosY + x * sinY;
+      // Rotate X
+      const y2 = y * cosX - z1 * sinX;
+      const z2 = z1 * cosX + y * sinX;
+
+      const fov = 560 * zoom;
+      const depth = fov + z2 + 260;
+      const scale = depth > 20 ? fov / depth : 0.01;
+      return {
+        sx: w / 2 + x1 * scale,
+        sy: h / 2 + y2 * scale,
+        z: z2,
+        scale
+      };
+    }
+
+    function project2D(x, y, w, h) {
+      return {
+        sx: w / 2 + panX + x * zoom,
+        sy: h / 2 + panY + y * zoom,
+        z: 0,
+        scale: zoom
+      };
+    }
+
+    function drawDendriteEdge(p1, p2, color, alpha, seedIdx, highlight) {
+      const mx = (p1.sx + p2.sx) / 2;
+      const my = (p1.sy + p2.sy) / 2;
+      const dx = p2.sx - p1.sx;
+      const dy = p2.sy - p1.sy;
+      const dist = Math.hypot(dx, dy) || 1;
+      const nx = -dy / dist;
+      const ny = dx / dist;
+      const curve = ((seedIdx % 2 === 0 ? 1 : -1) * Math.min(34, dist * 0.16));
+
+      const cx = mx + nx * curve;
+      const cy = my + ny * curve;
+
+      ctx.save();
+      ctx.globalCompositeOperation = 'lighter';
+      ctx.globalAlpha = alpha;
+      ctx.strokeStyle = color;
+      ctx.lineWidth = highlight ? 2.1 : 1.05;
+      ctx.beginPath();
+      ctx.moveTo(p1.sx, p1.sy);
+      ctx.quadraticCurveTo(cx, cy, p2.sx, p2.sy);
+      ctx.stroke();
+
+      // Secondary delicate filament for organic neural look
+      if (highlight || dist > 65) {
+        ctx.globalAlpha = alpha * 0.42;
+        ctx.lineWidth = 0.65;
+        ctx.beginPath();
+        ctx.moveTo(p1.sx, p1.sy);
+        ctx.quadraticCurveTo(mx - nx * curve * 0.6, my - ny * curve * 0.6, p2.sx, p2.sy);
+        ctx.stroke();
+      }
+      ctx.restore();
+      return { cx, cy };
+    }
+
+    function render() {
+      const w = window.innerWidth;
+      const h = window.innerHeight;
+
+      // Gentle auto-orbit when idle in 3D
+      if (viewMode === '3d' && !isDragging && !CAPTURE) {
+        rotY += velY + 0.0012;
+        rotX = Math.max(-1.35, Math.min(1.35, rotX + velX));
+        velX *= 0.92;
+        velY *= 0.92;
+      }
+
+      // Deep cosmic background
+      const bgGrad = ctx.createRadialGradient(w / 2, h / 2, 20, w / 2, h / 2, Math.max(w, h) * 0.72);
+      bgGrad.addColorStop(0, '#10172b');
+      bgGrad.addColorStop(0.5, '#080c17');
+      bgGrad.addColorStop(1, '#04060c');
+      ctx.fillStyle = bgGrad;
+      ctx.fillRect(0, 0, w, h);
+
+      // Ambient stars
+      STARS.forEach(s => {
+        const p = viewMode === '3d' ? project3D(s.x, s.y, s.z, w, h) : project2D(s.x, s.y, w, h);
+        if (p.sx < 0 || p.sx > w || p.sy < 0 || p.sy > h) return;
+        ctx.fillStyle = `rgba(186, 230, 253, ${s.alpha})`;
+        ctx.beginPath();
+        ctx.arc(p.sx, p.sy, s.r, 0, Math.PI * 2);
+        ctx.fill();
+      });
+
+      // Project all nodes
+      const projMap = new Map();
+      projectedNodes = [];
+      nodeMap.forEach(n => {
+        const p = viewMode === '3d' ? project3D(n.x, n.y, n.z, w, h) : project2D(n.x2d, n.y2d, w, h);
+        const sr = Math.max(2.2, n.size * p.scale * 0.85);
+        const item = { node: n, sx: p.sx, sy: p.sy, z: p.z, scale: p.scale, sr };
+        projMap.set(n.id, item);
+        projectedNodes.push(item);
+      });
+
+      // Sort back-to-front
+      projectedNodes.sort((a, b) => b.z - a.z);
+
+      const focusId = hoveredId || selectedId;
+
+      // Draw Edges
+      const edgeCurves = new Map();
+      EDGES.forEach(([idA, idB], idx) => {
+        const pa = projMap.get(idA), pb = projMap.get(idB);
+        if (!pa || !pb) return;
+        const matchA = nodeMatches(pa.node), matchB = nodeMatches(pb.node);
+        const isFocusedEdge = focusId && (idA === focusId || idB === focusId);
+
+        let alpha = (matchA && matchB) ? 0.34 : 0.05;
+        if (focusId) alpha = isFocusedEdge ? 0.85 : 0.06;
+
+        const areaColor = (areaMap[pb.node.area] || areaMap[pa.node.area] || areaMap.all).color;
+        const curve = drawDendriteEdge(pa, pb, areaColor, alpha, idx, isFocusedEdge);
+        edgeCurves.set(idx, curve);
+      });
+
+      // Draw Synaptic Pulses
+      PULSES.forEach((pulse, idx) => {
+        pulse.t += pulse.speed * pulse.dir;
+        if (pulse.t > 1) pulse.t = 0;
+        if (pulse.t < 0) pulse.t = 1;
+        const pa = projMap.get(pulse.edge[0]), pb = projMap.get(pulse.edge[1]);
+        if (!pa || !pb) return;
+        if (!nodeMatches(pa.node) || !nodeMatches(pb.node)) return;
+
+        const t = pulse.t;
+        const mx = (pa.sx + pb.sx) / 2;
+        const my = (pa.sy + pb.sy) / 2;
+        const x = (1 - t) * (1 - t) * pa.sx + 2 * (1 - t) * t * mx + t * t * pb.sx;
+        const y = (1 - t) * (1 - t) * pa.sy + 2 * (1 - t) * t * my + t * t * pb.sy;
+        const color = (areaMap[pb.node.area] || areaMap.all).color;
+
+        ctx.save();
+        ctx.globalCompositeOperation = 'lighter';
+        ctx.fillStyle = color;
+        ctx.globalAlpha = 0.65;
+        ctx.beginPath();
+        ctx.arc(x, y, 1.8, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+      });
+
+      // Draw Nodes
+      projectedNodes.forEach(p => {
+        const n = p.node;
+        const area = areaMap[n.area] || areaMap.all;
+        const matched = nodeMatches(n);
+        const isFocus = focusId === n.id;
+        const isNeighbor = focusId && nodeMap.get(focusId)?.neighbors.includes(n.id);
+
+        let alpha = matched ? 1 : 0.14;
+        if (focusId && !isFocus && !isNeighbor) alpha = 0.22;
+
+        ctx.save();
+        ctx.globalAlpha = alpha;
+
+        // Outer neural aura
+        const auraR = p.sr * (n.isHub ? 4.2 : 3.1);
+        const aura = ctx.createRadialGradient(p.sx, p.sy, 0, p.sx, p.sy, auraR);
+        aura.addColorStop(0, '#ffffff');
+        aura.addColorStop(0.22, area.color);
+        aura.addColorStop(1, 'rgba(0,0,0,0)');
+        ctx.globalCompositeOperation = 'lighter';
+        ctx.fillStyle = aura;
+        ctx.beginPath();
+        ctx.arc(p.sx, p.sy, auraR, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Bright core
+        ctx.globalCompositeOperation = 'source-over';
+        ctx.fillStyle = isFocus ? '#ffffff' : '#f8fafc';
+        ctx.beginPath();
+        ctx.arc(p.sx, p.sy, p.sr * (isFocus ? 0.95 : 0.65), 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.restore();
+      });
+
+      // Draw Floating Labels (Hubs + Focused/Searched/Zoomed nodes)
+      projectedNodes.forEach(p => {
+        if (labelMode === 'none') return;
+        const n = p.node;
+        const matched = nodeMatches(n);
+        if (!matched) return;
+
+        const isFocus = focusId === n.id;
+        const isNeighbor = focusId && nodeMap.get(focusId)?.neighbors.includes(n.id);
+        const showLabel = labelMode === 'all' || n.isHub || isFocus || isNeighbor || (searchQuery.trim().length > 0) || (activeArea !== 'all') || (zoom > 1.55);
+
+        if (!showLabel || n.id === 'core') return;
+
+        ctx.save();
+        ctx.font = n.isHub ? '600 12px -apple-system, BlinkMacSystemFont, sans-serif' : '500 12px -apple-system, BlinkMacSystemFont, sans-serif';
+        const text = n.label;
+        const tw = ctx.measureText(text).width;
+        const px = 8, py = 4;
+        const bw = tw + px * 2, bh = 22;
+        const bx = p.sx - bw / 2;
+        const by = p.sy + p.sr + 8;
+
+        ctx.globalAlpha = (focusId && !isFocus && !isNeighbor && !n.isHub) ? 0.35 : 0.94;
+        ctx.fillStyle = isFocus ? 'rgba(30, 41, 59, 0.95)' : 'rgba(10, 14, 26, 0.78)';
+        ctx.strokeStyle = isFocus ? 'rgba(34, 211, 238, 0.7)' : 'rgba(148, 163, 184, 0.24)';
+        ctx.lineWidth = 1;
+
+        ctx.beginPath();
+        ctx.roundRect(bx, by, bw, bh, 7);
+        ctx.fill();
+        ctx.stroke();
+
+        ctx.fillStyle = isFocus ? '#ffffff' : '#e2e8f0';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(text, p.sx, by + bh / 2);
+        ctx.restore();
+      });
+
+      requestAnimationFrame(render);
+    }
+
+    centerCamera();
+
+    // Capture mode (?capture=1&rotY=0.5&zoom=1.1): frozen camera, no UI chrome.
+    // Used to generate the static/animated preview embedded in the GitHub README.
+    if (CAPTURE) {
+      const q = new URLSearchParams(location.search);
+      rotY = parseFloat(q.get('rotY') || rotY);
+      rotX = parseFloat(q.get('rotX') || rotX);
+      zoom = parseFloat(q.get('zoom') || zoom);
+      labelMode = q.get('labels') || 'auto';
+      document.querySelector('header').style.display = 'none';
+      document.querySelector('footer').style.display = 'none';
+    }
+    requestAnimationFrame(render);
+  </script>
+</body>
+</html>
